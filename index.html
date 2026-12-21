@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medicine Expiry Alert</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1ee;color:#1d1d1f;font:16px/1.45 system-ui,Roboto,"Noto Sans Devanagari",sans-serif}
+#alert{padding:24px 16px;text-align:center;color:#fff;background:#555}
+#alert h1{margin:0 0 6px;font-size:28px}#alert p{margin:3px 0}
+main{max-width:560px;margin:0 auto;padding:14px}
+.btns{display:flex;gap:12px;margin-bottom:14px}
+.btns button{flex:1;border:0;border-radius:12px;padding:18px 8px;color:#fff;font:600 19px system-ui,sans-serif}
+#en{background:#0d4f9c}#hi{background:#b35c00}
+.card{background:#fff;border:1px solid #e4e0da;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 6px;font-size:20px}
+.r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eee}
+.r:last-child{border:0}.r span:first-child{color:#555}.r span:last-child{text-align:right;font-weight:700}
+.menu a{display:block;padding:14px;margin-bottom:8px;border-radius:10px;background:#fff;border:1px solid #e4e0da;color:#0b3fb5;text-decoration:none;font-weight:700}
+.foot{color:#666;font-size:13px;padding:0 4px 24px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="alert"><h1 id="a1">Medicine Expiry Alert</h1><p id="a2"></p><p id="a3"></p></div>
+<main>
+<div id="view"></div>
+<p class="foot">Works offline after opening. No sign-up. Tap a Listen button to hear the alert. / खुलने के बाद बिना इंटरनेट भी चलता है। अलर्ट सुनने के लिए बटन दबाएँ।</p>
+</main>
+<script>
+/* ---- status logic (tested separately) ---- */
+//LOGIC-START
+function statusFor(expYear, expMonth, now){
+  var end=new Date(expYear, expMonth, 1,0,0,0);          // first moment after expiry month
+  var day=86400000;
+  var six=new Date(now.getFullYear(), now.getMonth()+6, now.getDate());
+  if(now>=end) return {k:'red', days:Math.floor((now-end)/day)+1};
+  var left=Math.ceil((end-now)/day);
+  if(end<=six) return {k:'amber', days:left};
+  return {k:'green', days:left};
+}
+//LOGIC-END
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var PHARM='Dr Rakesh Sharma', PHARM_HI='डॉ. राकेश शर्मा';
+var MEDS={
+ 'nam-spas':{name:'NAM-SPAS Tablets',hi:'नेम-स्पास टैबलेट',comp:'Mefenamic Acid IP 250 mg + Dicyclomine HCl IP 10 mg',batch:'AFU43030',mfg:'10/2023',ey:2025,em:9,mrp:'Rs 46.58 per 10 tablets',store:'Below 30\u00B0C, protect from light and moisture',type:'Rx, Schedule H'},
+ 'okacet':{name:'OKACET Tablets',hi:'ओकासेट टैबलेट',comp:'Cetirizine Hydrochloride IP 10 mg',batch:'ANQ20CPB',mfg:'01/2026',ey:2028,em:12,mrp:'Rs 20.05 per 10 tablets',store:'Below 30\u00B0C, protect from moisture',type:'Rx, Schedule H'},
+ 'tromanil-plus':{name:'TROMANIL PLUS Tablets',hi:'ट्रोमानिल प्लस टैबलेट',comp:'Nimesulide BP 100 mg + Paracetamol IP 325 mg',batch:'AJO46087',mfg:'04/2026',ey:2028,em:3,mrp:'Rs 49.77 per 10 tablets',store:'Below 30\u00B0C, protect from light and moisture',type:'Rx, Schedule H. Not for children below 12 years'},
+ 'chymothal-plus':{name:'CHYMOTHAL PLUS Tablets',hi:'काइमोथल प्लस टैबलेट',comp:'Strength 48 + 90 + 100 + 50 mg',batch:'SN25008',mfg:'03/2025',ey:2027,em:2,mrp:'Rs 279.20 per 10 tablets',store:'Swallow whole. Do not crush or chew.',type:'Rx, Schedule H. Not for veterinary use'},
+ 'etolyte-mr':{name:'ETOLYTE-MR Tablets',hi:'एटोलाइट-एमआर टैबलेट',comp:'Etoricoxib IP 60 mg + Thiocolchicoside IP 4 mg',batch:'7524003',mfg:'12/2024',ey:2026,em:11,mrp:'Rs 195.00 per 10 tablets',store:'Cool, dry, dark place; protect from direct sunlight',type:'Rx, Schedule H'}
+};
+var COL={red:'#c62828',amber:'#b26a00',green:'#1b7f3b'};
+function row(a,b){return '<div class="r"><span>'+a+'</span><span>'+b+'</span></div>';}
+function say(txt,lang){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(txt);u.lang=lang;speechSynthesis.speak(u);}catch(e){}}
+function show(){
+  var id=(location.hash||'').replace('#',''), m=MEDS[id], A=document.getElementById('alert'), V=document.getElementById('view');
+  if(!m){
+    A.style.background='#444';document.getElementById('a1').textContent='Medicine Expiry Alert';
+    document.getElementById('a2').textContent='Choose a medicine / दवा चुनें';document.getElementById('a3').textContent='';
+    V.innerHTML='<div class="menu">'+Object.keys(MEDS).map(function(k){return '<a href="#'+k+'">'+MEDS[k].name+'</a>';}).join('')+'</div>';return;
+  }
+  var now=new Date(), s=statusFor(m.ey,m.em,now), mon=MONTHS[m.em-1]+' '+m.ey, c=COL[s.k], t1,t2,t3,en,hi;
+  if(s.k==='red'){
+    t1='\u26A0 EXPIRED \u2013 DO NOT USE';t2='\u0915\u093E\u0932\u0940\u0924\u0940\u0924 (\u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930) \u2013 \u0909\u092A\u092F\u094B\u0917 \u0928 \u0915\u0930\u0947\u0902';t3='Expired '+s.days+' days ago / '+s.days+' \u0926\u093F\u0928 \u092A\u0939\u0932\u0947';
+    en='Warning. '+m.name+' has expired. It expired in '+mon+'. Do not use this medicine. Pharmacist, '+PHARM+'.';
+    hi='\u091A\u0947\u0924\u093E\u0935\u0928\u0940\u0964 '+m.hi+' \u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930 \u0939\u094B \u091A\u0941\u0915\u0940 \u0939\u0948\u0964 \u0907\u0938\u0915\u093E \u0909\u092A\u092F\u094B\u0917 \u0928 \u0915\u0930\u0947\u0902\u0964 \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F, '+PHARM_HI+'\u0964';
+  }else if(s.k==='amber'){
+    t1='\u23F0 EXPIRING SOON';t2='\u091C\u0932\u094D\u0926 \u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930 \u0939\u094B\u0917\u0940';t3=s.days+' days left / '+s.days+' \u0926\u093F\u0928 \u0936\u0947\u0937';
+    en='Caution. '+m.name+' expires in '+s.days+' days, in '+mon+'. Pharmacist, '+PHARM+'.';
+    hi='\u0938\u093E\u0935\u0927\u093E\u0928\u0940\u0964 '+m.hi+' '+s.days+' \u0926\u093F\u0928 \u092E\u0947\u0902 \u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930 \u0939\u094B\u0917\u0940\u0964 \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F, '+PHARM_HI+'\u0964';
+  }else{
+    t1='\u2714 VALID';t2='\u0935\u0948\u0927';t3=s.days+' days left / '+s.days+' \u0926\u093F\u0928 \u0936\u0947\u0937';
+    en=m.name+' is valid until '+mon+'. Pharmacist, '+PHARM+'.';
+    hi=m.hi+' \u0938\u092E\u092F\u0938\u0940\u092E\u093E \u0915\u0947 \u0905\u0902\u0926\u0930 \u0939\u0948\u0964 \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F, '+PHARM_HI+'\u0964';
+  }
+  A.style.background=c;document.getElementById('a1').textContent=t1;document.getElementById('a2').textContent=t2;document.getElementById('a3').textContent=t3;
+  V.innerHTML='<div class="btns"><button id="en" type="button">\uD83D\uDD0A Listen (English)</button><button id="hi" type="button">\uD83D\uDD0A \u0938\u0941\u0928\u0947\u0902 (\u0939\u093F\u0902\u0926\u0940)</button></div>'+
+   '<div class="card"><h2>'+m.name+'</h2>'+row('Composition',m.comp)+row('Batch',m.batch)+row('Mfg. date',m.mfg)+row('Expiry date','<span style="color:'+c+'">'+('0'+m.em).slice(-2)+'/'+m.ey+'</span>')+row('MRP',m.mrp)+row('Storage / note',m.store)+row('Type',m.type)+'</div>'+
+   '<div class="card"><h2>Pharmacist / \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F</h2>'+row('Name',PHARM+'<br>'+PHARM_HI)+'</div>'+
+   '<div class="menu"><a href="#">\u2190 Other medicines</a></div>';
+  document.getElementById('en').onclick=function(){say(en,'en-IN');};
+  document.getElementById('hi').onclick=function(){say(hi,'hi-IN');};
+  try{if(s.k==='red'&&navigator.vibrate)navigator.vibrate([300,150,300]);}catch(e){}
+  /* browsers usually block sound until a tap: speak on the first touch anywhere */
+  var once=function(e){if(e.target.closest&&e.target.closest('button'))return;say(en,'en-IN');};
+  document.addEventListener('click',once,{once:true});
+  try{say(en,'en-IN');}catch(e){}
+}
+window.addEventListener('hashchange',show);show();
+</script>
+</body>
+</html>
