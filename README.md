@@ -1,2 +1,0 @@
-# Sombir
-Medsafe
